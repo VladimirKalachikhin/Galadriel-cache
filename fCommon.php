@@ -112,19 +112,27 @@ function y2lat($y){
 }
 
 
-function coord2tileNum($lon,$lat,$zoom){
-/* координаты в градусах в номер тайла, внутри которого лежат эти координаты */
+function coord2tileNum($point,$zoom,$real=false){
+/* координаты в градусах в номер тайла, внутри которого лежат эти координаты
+Используется проекция Web Mercator.
+$point['lon'=>0,'lat'=>0]
+$real возвращает номер тайла в виде действительного числа, что необходимо для алгоритма Лианга-Барски
+используемого для определения тайлов, пересекаемых отрезком.
+Дробная часть показывает, внутри какого именно места отрезок входит в тайл и выходит из него.
+*/
 // Приведение широты
 $maxLat = 85.0511287798;	// WGS84 не существует близ полюсов
-if ($lat > $maxLat) $lat = $maxLat;
-if ($lat < -$maxLat) $lat = -$maxLat;
-// Приведение долготы к +- 180
-while ($lon > 180) $lon -= 360;
-while ($lon < -180) $lon += 360;
-$xtile = floor((($lon + 180) / 360) * pow(2, $zoom));
-$ytile = floor((1 - log(tan(deg2rad($lat)) + 1 / cos(deg2rad($lat))) / pi()) /2 * pow(2, $zoom));
-return array($xtile,$ytile);
-} // end function coord2tileNum
+if ($point['lat'] > $maxLat) $point['lat'] = $maxLat;
+if ($point['lat'] < -$maxLat) $point['lat'] = -$maxLat;
+// Приведение долготы к +- 180	Это не надо, потому что координаты, пересекающие антимередиан, приводятся к > 180
+//while ($point['lon'] > 180) $point['lon'] -= 360;
+//while ($point['lon'] < -180) $point['lon'] += 360;
+$xtile = (($point['lon'] + 180) / 360) * pow(2, $zoom);	// Расчет X (колонки). Значение нормализуется к [0, 1] и умножается на количество тайлов.
+$ytile = (1 - log(tan(deg2rad($point['lat'])) + 1 / cos(deg2rad($point['lat']))) / M_PI) /2 * pow(2, $zoom);	// Расчет Y (строки) через логарифмическую функцию проекции Меркатора
+// Возвращаем float для возможности функционирования алгоритма Лианга-Барски
+if($real) return array($xtile,$ytile);
+return array(floor($xtile),floor($ytile));
+}; // end function coord2tileNum
 
 function nextZoom($xy){
 /* Возвращает четыре номера тайлов следующего (большего) масштаба

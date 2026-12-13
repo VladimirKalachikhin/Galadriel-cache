@@ -12,11 +12,12 @@ $humanName = array('en'=>'');
 // Map description, by language.
 $mapDescription = array('en'=>'');	
 
-// время, через которое тайл считается протухшим, сек.
+// время, через которое тайл считается протухшим, сек. 0 - если не протухают никогда.
+// Правильно было бы INF вместо 0, но оно передаётся как json, а Inf and NaN cannot be JSON encoded.
 // cache timeout in seconds.  86400 sec = 1 day. After this, tile trying to reload from source.
 // If 0 - never trying to reload.
 //$ttl = 86400*30*12*3; 
-$ttl = 0;
+$ttl = 0;	// Inf and NaN cannot be JSON encoded
 
 // Время, через которое протухает тайл нулевого размера, обозначающий нерешаемые проблемы скачивания.
 // empty tile timeout, good if < $ttl sec. 
@@ -32,8 +33,9 @@ $ext = 'png';
 
 // mime type тайла. Указывать очень желательно!
 // mime type of the tile. Highly recommended!
-//$ContentType = "image/$ext"; 	
-//$content_encoding = '';
+$ContentType = null;	// именно null, потому что оно везде проверяется isset. Нормально просто не указывать переменную, но ... PHP 8, ....
+//$ContentType = "image/$ext"; 	// Нужно указать, иначе дебильный PHP 8 будет спамить в лог предупреждениями.
+$content_encoding = '';	// переменная не обязательна, но указывать очень желательно из-за говёного PHP 8, у которого Warning: Undefined variable всё замедляет.
 // Если карта векторная - и клиенту и серверу могут понадобится ресурсы: стиль, шрифты и спрайты
 // If the map is vector, both the client and the server may need resources: style, fonts, and sprites.
 $vectorTileStyleFile = '';	// Только для отрисовки на сервере. For server rendering only.
@@ -196,16 +198,17 @@ $mapTiles = "$tileCacheServerPath/tiles.php?z={z}&x={x}&y={y}&r={map}&options={o
 // Основные функции Base functions
 
 // Функция формирования запроса на получение тайлов из внешнего источника (из Интернета). 
-// Возвращает строку с url и массив с параметрами stream_context.
+// Возвращает строку с url и массив с параметрами stream_context, или false.
 // It's gets url of tile in internet.
-// Must be return url string and stream_context options array.
+// Must be return url string and stream_context options array or false.
 //$getURL = function ($z,$x,$y,$options=array()){return array($url,$opts)}; 	
 
 
-// Функция (имя функции) получение тайла из хранилища.
+// Функция (имя функции) получение тайла из хранилища. Вызывается для каждого тайла.
 // Должна возвращать array('img'=>$img,'ContentType'=>...), возможно, пустой.
 // Можно вернуть пустой массив, или массив с любыми ключами. Массив extract в переменные
 // таким образом, можно  изменить любые переменные отсюда.
+// 'img'=>false|null|img
 //
 // Стандартная функция getTileFromFile понимает следующие параметры в $options:
 // $options['needToRetrieve'] и возвращает в ответ переменную needToRetrieve с логическим значением
@@ -225,7 +228,7 @@ $mapTiles = "$tileCacheServerPath/tiles.php?z={z}&x={x}&y={y}&r={map}&options={o
 // Если карта многослойная, функция должна понимать параметр $options['layer'], содержащий
 // номер слоя, из которого запрашивается тайл.
 //
-// It's gets tile from storage function. Anonymous function or real function name.
+// It's gets tile from storage function. Call to each tile. Anonymous function or real function name.
 // Must return a array('img'=>$img,'needToRetrieve'=>true,...), possibly empty.
 // This array turns into variables by "extract". So, you can change any variables from here.
 //
@@ -272,6 +275,9 @@ $getTile = 'getTileFromFile';
 // $options['layer'] = (string)$layer сохранять тайл в файловой системе по пути ...$r/$layer/...
 //									put tile in file system to path ...$r/$layer/...
 //
+// Возвращает
+// Returns
+// array(true|false,"message")
 //
 $putTile = 'putTileToFile';
 

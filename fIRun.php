@@ -15,7 +15,7 @@ return str_replace("\0",' ',shell_exec('cat /proc/'.posix_getpid().'/cmdline'));
 };
 
 
-function IRun($ownCmdline=''){
+function IRun($searchStr=''){
 /* Return true if the process with same command line is run.
 Must be work in busybox.
 
@@ -41,16 +41,29 @@ fclose($fp);
 
 Однако, никакой flock не мешает просто удалить флаг-файл. И тогда можно запустить второй экземпляр.
 */
-if(!$ownCmdline) $ownCmdline = trim(getCurrentCommand());
+//if(!$ownCmdline) $ownCmdline = trim(preg_quote(getCurrentCommand(),'/'));	// нужно экранировать специальные символы grep
+if(!$searchStr) $ownCmdline = trim(getCurrentCommand());	// или следить, чтобы их не было....
 $ownPid = posix_getpid();
-//echo "ownPid=$ownPid; ownCmdline=$ownCmdline;\n";
+//echo "ownPid=$ownPid; ownCmdline=$ownCmdline;\n"; //exit;
 $psList = array();
-exec('ps ax | grep "'.$ownCmdline.'"',$psList);
-//echo "psList:";print_r($psList);echo"\n";
+//exec('ps ax | grep "'.$ownCmdline.'"',$psList);
+// grep страдает от специальных символов, и экранирование не помогает.
+// В то же время и cat /proc/ и ps ax удаляют одиночные кавычки.
+exec('ps ax',$psList);	
+//echo "psList:";print_r($psList);echo"\n"; //exit;
 $found = false;
 foreach($psList as $str) {
+	if($searchStr) {
+		if(strpos($str,$searchStr)===false) continue;
+	}
+	else {
+		$pos = strpos($str,$ownCmdline);
+		if($pos === false) continue;
+		if($pos+strlen($ownCmdline) < strlen($str)) continue;	// т.е., ownCmdline является подстрокой
+	};
 	if(strpos($str,(string)$ownPid)!==false) continue;
 	if(strpos($str,' sh')!==false) continue;
+	if(strpos($str,' bash')!==false) continue;
 	if(strpos($str,'ps ax')!==false) continue;
 	if(strpos($str,'grep')!==false) continue;
 	//echo "[IRun] str=$str;\n";

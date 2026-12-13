@@ -11,7 +11,8 @@ $trueTile=array(15,19796,10302,'57eeeb20');	// to source check; tile number and 
 $trash = array( 	// crc32 хеши тайлов, которые не надо сохранять: логотипы, пустые тайлы, тайлы с дурацкими надписями
 	'bb659f2e',	// App is not following the tile usage policy, казлы.
 	'17d1e948',
-	'ee225378'
+	'ee225378',
+	'6ae6a8f9'
 );
 $getURLoptions['r'] = pathinfo(__FILE__, PATHINFO_FILENAME);	// $getURLoptions будет передан в $getURL
 
@@ -42,7 +43,7 @@ $opts = array(
 	'http'=>array(
 		'method'=>"GET",
 		//'header'=>"User-Agent: $userAgent\r\n$referer$RequestHead",
-		//'proxy'=>'tcp://127.0.0.1:8118',
+		'proxy'=>'tcp://127.0.0.1:8118',
 		//'timeout' => 60,
 		//'protocol_version'=>'1.1',
 		//'request_fulluri'=>TRUE

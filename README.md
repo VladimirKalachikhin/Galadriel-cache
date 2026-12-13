@@ -60,7 +60,7 @@ But no reprojection. Map projection is a client application problem.
 
 
 ## Requirements
-Linux, PHP < 8. The cretinous decisions made at PHP 8 do not allow the GaladrielCache to work at PHP 8, and I do not want to follow these decisions.
+Linux, PHP. You pay with performance for the fact that this works in PHP 8.
 You must have the PHP modules installed:  
 * cli
 * php-fpm - if you don't use Apache2

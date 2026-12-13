@@ -73,7 +73,7 @@ do {
 		$path_parts = pathinfo($jobName);
 		$zoom = $path_parts['extension']; 	//
 		$map = $path_parts['filename'];
-		list($map,$mapLayer) = explode('__',$map);	// если это слой карты
+		@list($map,$mapLayer) = explode('__',$map);	// если это слой карты. @ требуется для говёного PHP 8
 		$mapLayer = stripslashes($mapLayer);	// может быть номером или строкой. А строка может быть path.
 		if(@$bannedSources[$map]) { 	// источник с проблемами
 			if((time()-$bannedSources[$map][0]-($noInternetTimeout*1))<0) {	// если многократный таймаут из конфига не истёк
@@ -101,10 +101,12 @@ do {
 	error_log("loader.php $pID - Take the job file $jobName");
 	//echo "размером ".filesize("$jobsInWorkDir/$jobName") . " \n";
 	// Планировщик времени
-	if($jobCNT > 1) { 	# не надо планировать, если только одно задание
+	if($jobCNT > 1) { 	// не надо планировать, если только одно задание
+		// Все пляски здесь - ради совместимости с PHP 8
 		if($jobCNT<count($timer)) $timer=array(); 	// статистика какого-то завершившегося задания присутствует в $timer, и среднее будет неправильно 
-		$ave = ((@max($timer)+@min($timer))/2)+$lag; 	// среднее плюс допустимое
-		if($timer[$jobName]>$ave) { 	// пропустим эту карту, если на неё уже затрачено много времени
+		if($timer) $ave = ((max($timer)+min($timer))/2)+$lag; 	// среднее плюс допустимое
+		else $ave = 0;
+		if(@$timer[$jobName]>$ave) { 	// пропустим эту карту, если на неё уже затрачено много времени
 			//error_log("drop it - it's time consuming");
 			//echo ":<pre> timer "; print_r($timer); echo "</pre>\n";
 			continue;

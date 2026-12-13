@@ -15,6 +15,9 @@ $options['prepareTileImg'] bool - применять ли функцию $prepar
 $options['getURLoptions'] = $getURLoptions - переменный, которые будут добавлены в
 	массив $getURLoptions из конфигурации карты
 
+$options['mapDescription'] = array($key=>$value); $key - имя переменной из описания карты, $value - значене, 
+	которое заменит значение переменной с этим именем.
+
 Считается, что тайл от внешнего источника никогда не запрашивается напрямую кем-либо:
 он сперва скачивается в кеш, а потом берётся оттуда.
 
@@ -64,6 +67,9 @@ $options['prepareTileImg'] bool - whether to use the $prepareTileImgAfterRecieve
 
 $options['getURLoptions'] = $getURLoptions - variables to be added to the
 	$getURLoptions array from the map configuration
+
+$options['mapDescription'] = array($key=>$value); $key is the variable name from the map description, 
+	$value is the value that will replace the value of the variable with that name. 
 */
 
 /*
@@ -128,7 +134,7 @@ if(isset($clioptions['options'])) {
 else $options = array();
 
 //echo "tilefromsource.php - options: "; print_r($options); echo "\n"; exit;
-$checkonly = $options['checkonly'];
+$checkonly = @$options['checkonly'];
 if(array_key_exists('checkonly',$clioptions)) $checkonly = true;
 $options['checkonly'] = $checkonly;
 
@@ -154,14 +160,14 @@ if(IRun()){
 };
 
 $prepareTileImg = false;
-if($options['prepareTileImg']) $prepareTileImg = true;
+if(@$options['prepareTileImg']) $prepareTileImg = true;
 
 require('params.php'); 	// пути и параметры
 if(!$phpCLIexec) $phpCLIexec = trim(explode(' ',trim(shell_exec("ps -p ".(getmypid())." -o command=")))[0]);	// из PID системной командой получаем командную строку и берём первый отделённый пробелом элемент. Считаем, что он - команда запуска php. Должно работать и в busybox.
 
 // Переопределение переменных из params.php
-if($clioptions['maxTry']) $maxTry = intval($clioptions['maxTry']);
-if($clioptions['tryTimeout']) $tryTimeout = intval($clioptions['tryTimeout']);
+if(isset($clioptions['maxTry'])) $maxTry = intval($clioptions['maxTry']);
+if(isset($clioptions['tryTimeout'])) $tryTimeout = intval($clioptions['tryTimeout']);
 
 require 'fTilesStorage.php';	// стандартные функции получения/записи тайла из локального хранилища
 require 'mapsourcesVariablesList.php';	// умолчальные переменные и функции описания карты, полный комплект
@@ -175,6 +181,7 @@ if(!(@include "$mapSourcesDir/$r.php")){
 	error_log("tilefromsource.php - Impossible: Map description file '$mapSourcesDir/$r.php' not found");
 	exit(33);
 };
+if(isset($options['mapDescription'])) extract($options['mapDescription'],EXTR_IF_EXISTS | EXTR_OVERWRITE);	// переписываем умолчалные указанными.
 if(!$getURL){
 	error_log("tilefromsource.php - Impossible: No get from source procedure");
 	exit(34);
@@ -211,7 +218,7 @@ if(($z<$minZoom)or($z>$maxZoom)){
 	error_log("tilefromsource.php - Impossible: Request is out of zoom");
 	exit(0);	// тайл не стали получать, но его и не должно быть - норма.
 };
-if(!checkInBounds($z,$x,$y,$bounds)){	// тайл вообще должен быть?
+if(!checkInBounds($z,$x,$y,@$bounds)){	// тайл вообще должен быть?
 	error_log("tilefromsource.php - Impossible: Request is out of map bounds");
 	exit(0);	// тайл не стали получать, но его и не должно быть - норма.
 };
@@ -254,7 +261,8 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 	if(!@$opts['http']) {
 		$opts['http']=array(
 			'method'=>"GET",
-			'follow_location'=>1
+			'follow_location'=>1,
+			'timeout' => 3
 		);
 	};
 	if(!@$opts['ssl']) { 	// откажемся от проверок ssl сертификатов, потому что сертификатов у нас нет
@@ -274,21 +282,22 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 	if(!isset($opts['http']['follow_location'])) { 
 		$opts['http']['follow_location'] = 1;	// Follow Location header redirects.
 	};
-	echo "Get tile from: $uri\n";
+	echo "\nGet tile from: $uri\n";
 	//echo "with opts :"; print_r($opts); echo "\n";
 	$context = stream_context_create($opts); 	// таким образом, $opts всегда есть
 
 	// Запрос - собственно, получаем файл
-	$newimg = @file_get_contents($uri, FALSE, $context); 	// 
+	$newimg = file_get_contents($uri, FALSE, $context); 	// 
 	//echo "http_response_header:"; print_r($http_response_header); echo "\n";
 	
 	// Обработка проблем ответа
-	$http_status = (int)trim(explode(' ',end(getResponceFiled($http_response_header,'HTTP/')))[1]);	// последняя строка типа HTTP/1.1 200 OK, их может быть много в случае redirect. Код - всегда второе слово в строке.
-	//echo "http_status=$http_status;\n";
+	$http_status = (int)trim(@explode(' ',end(getResponceFiled(@$http_response_header,'HTTP/')))[1]);	// последняя строка типа HTTP/1.1 200 OK, их может быть много в случае redirect. Код - всегда второе слово в строке.
+	//echo "http_status="; var_dump($http_status);echo"\n";
 	if($http_status != 200){
-		echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
+		//echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
 		switch($http_status){
-		case '':	// нет связи
+		case null:
+		case '':	//echo "нет связи\n";
 			error_log("tilefromsource.php - retrieve $tries's try: no Internet connection? Retry.");
 			continue 2;
 		case 301:	// куда-то перенаправляли, по умолчанию в $opts - следовать, однако, или не сработало, или не завершилось, или оно реально Moved Permanently
@@ -350,7 +359,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 		};
 	};
 	$in_mime_type = trim(substr(end(getResponceFiled($http_response_header,'Content-Type')),13)); 	// нужно последнее вхождение - после всех перенаправлений. Если Content-Type вообще нет - будет пустая строка.
-	//echo "in_mime_type=$in_mime_type;\n";
+	//echo "Присланный in_mime_type=$in_mime_type;\n";
 	//echo "trash "; print_r($trash); echo "\n";
 	if($in_mime_type) { 	// mime_type присланного сообщили
 		if(isset($ContentType)) { 	// mime_type того, что должно быть, указан в конфиге источника
@@ -362,7 +371,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 			break; 	// тайл получен
 		}
 		else { 	// требуемый mime_type в конфиге не указан
-			if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-10)!='x-protobuf')) { 	// тайл - не картинка и не векторный тайл
+			if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-8)!='protobuf')) { 	// тайл - не картинка и не векторный тайл. Оно может быть application/protobuf или application/x-protobuf
 				echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
 				if (substr($in_mime_type,0,4)=='text') { 	// текст. Файла нет или не дадут. Но OpenTopo потом даёт
 					error_log("tilefromsource.php - retrieve $tries's try: server return '{$http_response_header[0]}' and text instead tile: '$newimg'");
@@ -379,7 +388,9 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 	else { 	// mime_type присланного не сообщили
 		$file_info = finfo_open(FILEINFO_MIME_TYPE); 	// подготовимся к определению mime-type
 		$in_mime_type = finfo_buffer($file_info,$newimg); 	// определим mime_type присланного
-		if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-10)!='x-protobuf')) { 	// тайл - не картинка и не векторный тайл
+		echo "Определили in_mime_type=$in_mime_type;\n";
+		//if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-8)!='protobuf') and (substr($in_mime_type,-12)!='octet-stream')) { 	// тайл - не картинка и не векторный тайл.
+		if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-12)!='octet-stream')) { 	// тайл - не картинка и не векторный тайл. protobuf не определяется отдельно finfo_open(FILEINFO_MIME_TYPE), ибо не имеет сигнатуры.
 			echo "http_response_header:"; print_r($http_response_header); echo "\n";
 			if (substr($in_mime_type,0,4)=='text') { 	// текст. Файла нет или не дадут. Но OpenTopo потом даёт
 				error_log("tilefromsource.php - retrieve $tries's try: server return '{$http_response_header[0]}' and text instead tile: '$newimg'");
@@ -478,10 +489,16 @@ umask($umask); 	// 	Вернём. Зачем? Но umask глобальна во
 error_log("tilefromsource.php - [doBann]: $r banned at ".gmdate("D, d M Y H:i:s", $curr_time)." by $reason reason!");
 } // end function doBann
 
+
 function getResponceFiled($http_response_header,$respType) {
 /* Возвращает массив полей http ответа, начинающихся с $respType
 */
-return array_values(array_filter($http_response_header,function ($str) use($respType){return (strpos($str,$respType) === 0);} ));
+if(!$http_response_header) $http_response_header = array();
+$resp = array_filter($http_response_header,function ($str) use($respType){
+	return (strpos($str,$respType) === 0);
+});
+//echo "[getResponceFiled] resp:"; print_r($resp); echo "\n";
+return array_values($resp);
 } // end function getResponceFiled
 
 

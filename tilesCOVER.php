@@ -6,6 +6,7 @@ chdir(__DIR__); // задаем директорию выполнение скр
 require('params.php'); 	// пути и параметры
 require 'mapsourcesVariablesList.php';	// умолчальные переменные и функции описания карты, полный комплект
 require "$mapSourcesDir/COVER.php";	// не очень важно, есть описание карты, или нет
+if(!@$ttl) $ttl = INF;
 
 //	Каталог описаний источников карт, в файловой системе
 $mapSourcesDir = 'mapsources'; 	// map sources directory, in filesystem.

@@ -5,7 +5,7 @@
 //session_start();	
 ob_start(); 	// попробуем перехватить любой вывод скрипта
 /*
-Version 3.2.8
+Version 3.2.9
 История History:
 3.2.0	- just map describe var
 3.1.5	- cloudflare must die
@@ -52,8 +52,7 @@ $x = filter_var($_REQUEST['x'],FILTER_SANITIZE_NUMBER_INT);
 $y = filter_var($_REQUEST['y'],FILTER_SANITIZE_FULL_SPECIAL_CHARS);	// там может быть расширение
 $z = filter_var($_REQUEST['z'],FILTER_SANITIZE_NUMBER_INT);
 $r = filter_var($_REQUEST['r'],FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-$requestOptions = $_REQUEST['options'];	// оно уже urldecode
-$requestOptions = json_decode($requestOptions,true);
+if(isset($_REQUEST['options'])) $requestOptions = json_decode($_REQUEST['options'],true);	// оно уже urldecode. Как в дурацком Javascript это потому, что PHP 8
 if(is_string($requestOptions)){
 	$requestOptions = trim($requestOptions);
 	if($requestOptions) $requestOptions = array($requestOptions=>true);
@@ -67,7 +66,7 @@ if(($x==='') OR ($y==='') OR ($z==='') OR ($r==='') OR ($x===false) OR ($y===fal
 	return;
 };
 $x = intval($x);
-list($y,$requestExt) = explode('.',$y);
+@list($y,$requestExt) = explode('.',$y);	// PHP 8 делали дебилы
 $y = intval($y); 
 //if(!$ext) $ext = trim($requestExt);	// Расширение из конфига имеет преимущество!
 if($requestExt) $ext = trim($requestExt);	// Указанное расширение имеет преимущество. Тогда можно просто получить файл, если нет описания карты.
@@ -101,17 +100,17 @@ if(($z<$minZoom)or($z>$maxZoom)){
 // фонового получения тайла из источника. Фоновое получение надо запускать после отдачи
 // тайла клиенту, ибо это долго.
 $img = false; $needToRetrieve = false;
-if($requestOptions['r']) $r = $requestOptions['r'];
+if(isset($requestOptions['r'])) $r = $requestOptions['r'];
 
 //echo "tiles.php [] z=$z; x=$x; y=$y; r=$r; requestOptions:<pre>"; print_r($requestOptions); var_dump($getTile); echo "</pre><br>\n";
 extract($getTile($r,$z,$x,$y,$requestOptions),EXTR_IF_EXISTS);	// оно возвращает array('img'=>,'ContentType'=>)
 //file_put_contents('savedTiles',"tiles.php - $r,$z,$x,$y; needToRetrieve=$needToRetrieve;\n",FILE_APPEND);	
 //echo "tiles.php из хранилища: ".strlen($img)." байт ".gettype($img)."<br>\n";
 
-if($requestOptions['prepareTileImg'] and $prepareTileImgBeforeReturn) {	// обработка картинки, если таковая указана в описании источника
+if(isset($requestOptions['prepareTileImg']) and $prepareTileImgBeforeReturn) {	// обработка картинки, если таковая указана в описании источника
 	//echo "tiles.php before prepared: ".strlen($img)."<br>\n";
 	$prepared = $prepareTileImgBeforeReturn($img);
-	if(@$prepared['img']) extract($prepared);	// может быть изменён $ContentType, $ext, etc.
+	if(isset($prepared['img'])) extract($prepared);	// может быть изменён $ContentType, $ext, etc.
 	//echo "tiles.php after prepared: ".strlen($img)."<br>\n";
 	
 	unset($prepared);
@@ -122,8 +121,8 @@ if($requestOptions['prepareTileImg'] and $prepareTileImgBeforeReturn) {	// об�
 //echo "tiles.php ContentType=$ContentType; content_encoding=$content_encoding; ext=$ext;<br>\n";
 showTile($img,$ContentType,$content_encoding,$ext);	// отдадим тайл клиенту. $ContentType,$content_encoding - из Map description
 
-if($getURL){	// если есть, чем скачивать
-	if($requestOptions['layer']) $r .= '__'.addslashes($requestOptions['layer']);
+if(isset($getURL)){	// если есть, чем скачивать
+	if(isset($requestOptions['layer'])) $r .= '__'.addslashes($requestOptions['layer']);
 	if($needToRetrieve){	// Нужно запустить фоновое скачивание тайла из источника 
 		createJob($r,$z,$x,$y,TRUE);	// скачать только этот тайл
 	};
@@ -158,6 +157,7 @@ if($img === false){	// тайла нет по какой-то аварийной
 	//$img = 'Archive not found';
 	$img = '';
 	header("Content-Type: text/plain;charset=UTF-8");
+	header("X-Debug: img === false");
 }
 elseif($img === null){	// тайла нет потому что
 	header("Cache-Control: no-cache, must-revalidate"); // HTTP/1.1
@@ -166,6 +166,7 @@ elseif($img === null){	// тайла нет потому что
 	//$img = 'Archive not found';
 	$img = '';
 	header("Content-Type: text/plain;charset=UTF-8");
+	header("X-Debug: img === null");
 }
 else { 	
 	//$exp_gmt = gmdate("D, d M Y H:i:s", time() + 60*60) ." GMT"; 	// Тайл будет стопудово кешироваться браузером 1 час
@@ -191,47 +192,9 @@ header("Content-Length: $content_lenght"); 	// завершающий header
 header("Access-Control-Allow-Origin: *"); 	// эта пурга их какой-то горбатой безопасности, смысл которой я так и не уловил
 header("Access-Control-Expose-Headers: *"); 	// эта пурга должна позволить показывать заголовки запросов, но они и так показываются?
 ob_end_flush(); 	// отправляем тело - собственно картинку и прекращаем буферизацию
-@ob_flush();
+//@ob_flush();
 flush(); 		// Force php-output-cache to flush to browser.
 ob_start(); 	// попробуем перехватить любой вывод скрипта
 }; // end function showTile
-
-
-function createJob($mapSourcesName,$z,$x,$y,$oneOnly=FALSE) {
-/* Создаёт задание для загрузчика
-для скачивания карты с именем $mapSourcesName
-начиная с тайла $z,$x,$y
-или если $oneOnly -- только этот тайл
-*/
-global $jobsDir,$jobsInWorkDir,$phpCLIexec; 	// из params.php и параметров карты
-$jobName = "$mapSourcesName.$z"; 	// имя файла задания
-$umask = umask(0); 	// сменим на 0777 и запомним текущую
-//error_log("tiles.php createJob: Update loader job $jobsInWorkDir/$jobName by $x,$y");
-if($oneOnly) { 	// нужно загрузить только один тайл
-	// нужно положить задание в каталог заданий для загрузчика, есть там такое, или нет
-	file_put_contents("$jobsInWorkDir/$jobName", "$x,$y\n",FILE_APPEND); 	// создадим/добавим файл задания для загрузчика
-	@chmod("$jobsDir/$jobName",0666); 	// чтобы запуск от другого юзера
-}
-else { 	// нужно загрузить всё
-	// нужно добавить к заданию для загрузчика, если там такое есть
-	// ибо если просто дать его планировщику, то оно исчезнет
-	if(file_exists("$jobsInWorkDir/$jobName")){
-		file_put_contents("$jobsInWorkDir/$jobName", "$x,$y\n",FILE_APPEND); 	// создадим/добавим файл задания для загрузчика
-		@chmod("$jobsDir/$jobName",0666); 	// чтобы запуск от другого юзера
-	};
-	// дадим задание планировщику
-	file_put_contents("$jobsDir/$jobName", "$x,$y\n",FILE_APPEND); 	// создадим/добавим файл задания для планировщика. Понимаем, что этот тайл не будет скачан, если задание существует и скачивается. Будут скачаны только тайлы следующего масштаба. Но выше мы положили то же самое в задание для загрузчика.
-	@chmod("$jobsDir/$jobName",0666); 	// чтобы запуск от другого юзера
-};
-umask($umask); 	// 	Вернём. Зачем? Но umask глобальна вообще для всех юзеров веб-сервера
-if(!IRun('loaderSched')){ 	// если не запущено ни одного планировщика
-	error_log("tiles.php createJob: Need scheduler for zoom $z; phpCLIexec=$phpCLIexec;");
-	//echo "tiles.php createJob: Need scheduler for zoom $z; phpCLIexec=$phpCLIexec;<br>\n";
-	//exec("$phpCLIexec loaderSched.php > /dev/null 2>&1 &",$output,$result); 	// асинхронно.
-	exec("$phpCLIexec loaderSched.php > /dev/null &",$output,$result); 	// асинхронно. Так будет виден вывод loaderSched
-	//echo "[createJob] result=$result; output:<pre>";print_r($output);echo "</pre><br>\n";
-};
-}; // end function createJob
-
 
 ?>

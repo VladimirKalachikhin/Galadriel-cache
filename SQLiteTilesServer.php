@@ -1,5 +1,7 @@
 <?php
-/**/
+/* cli daemon
+Parameter: map_name or /path/to/db/file/map_name.mbtiles
+*/
 ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_STRICT & ~E_DEPRECATED);
 chdir(__DIR__); // задаем директорию выполнение скрипта
 require('fIRun.php'); 	// 
@@ -9,7 +11,7 @@ require 'fTilesStorage.php';	// стандартные функции получ
 $SocketTimeout = 55;	// демон умрёт через сек. Надо меньще 60, потому что умолчальный таймаут - 60 сек, и те, кто ждёт результата - отвалятся раньше без внятной диагностики.
 //$SocketTimeout = null;	// демон не умрёт никогда
 
-$r = filter_var($argv[1],FILTER_SANITIZE_FULL_SPECIAL_CHARS);	// один параметр -- имя карты без расширения
+$r = filter_var(@$argv[1],FILTER_SANITIZE_FULL_SPECIAL_CHARS);	// один параметр -- имя карты без расширения или полное имя базы данных .mbtiles
 if(!$r) {
 	echo "Map name required.\n";
 	exit(1);
@@ -19,7 +21,8 @@ if(IRun()) {
 	exit(1);
 };
 
-$DBfile = "$tileCacheDir/$r.mbtiles";
+if(substr($r,-8)=='.mbtiles') $DBfile = $r;
+else $DBfile = "$tileCacheDir/$r.mbtiles";
 if(!file_exists($DBfile)) {
 	error_log("Data file $DBfile not found.");
 	// Прочитаем описание карты, когда ещё ничего, потому что там может быть вызов SQLiteWrapper
@@ -55,7 +58,7 @@ FROM metadata
 while($data = $res->fetchArray(SQLITE3_ASSOC)){
 	switch($data['name']){
 	case 'name':
-		if(!$metadata['humanName']) $metadata['humanName'] = array('en'=>$data['value']);	// эти придурки традиционно не знают о существовании других языков
+		if(!@$metadata['humanName']) $metadata['humanName'] = array('en'=>$data['value']);	// эти придурки традиционно не знают о существовании других языков
 		break;
 	case 'Gname':
 		$metadata['humanName'] = json_decode($data['value'],true);
@@ -64,10 +67,10 @@ while($data = $res->fetchArray(SQLITE3_ASSOC)){
 		$metadata['ext'] = $data['value'];
 		break;
 	case 'bounds':
-		if(!$metadata['bounds']){
+		if(!@$metadata['bounds']){
 			$bounds = explode(',',$data['value']);
-			array_walk($bounds,function (&$val){$val=(int)$val;});
-			if(($bounds[0]==$bounds[2]) or ($bounds[1]==$bounds[3])) break;	// находятся кретины...
+			array_walk($bounds,function (&$val){$val=$val;});
+			if(((string)$bounds[0]==(string)$bounds[2]) or ((string)$bounds[1]==(string)$bounds[3])) break;	// находятся кретины...
 			$metadata['bounds'] = array('leftTop'=>array('lat'=>$bounds[3],'lng'=>$bounds[0]),'rightBottom'=>array('lat'=>$bounds[1],'lng'=>$bounds[2]));
 		};
 		break;
@@ -86,11 +89,11 @@ while($data = $res->fetchArray(SQLITE3_ASSOC)){
 		break;
 	};
 };
-echo "metadata:"; print_r($metadata); echo "\n";
+//echo "metadata:"; print_r($metadata); echo "\n";
 
 $umask = umask(0); 	// сменим на 0777 и запомним текущую
 @mkdir(__DIR__."/sockets", 0777, true); 	// если кеш используется в другой системе, юзер будет другим и облом. Поэтому - всем всё. но реально используется umask, поэтому mkdir 777 не получится
-$sockName = __DIR__."/sockets/tileproxy_$r";	// Просто в /tmp/ класть нельзя, ибо оно индивидуально для каждого процесса из-за systemd PrivateTmp
+$sockName = __DIR__."/sockets/tileproxy_".hash('crc32b',$r);	// Просто в /tmp/ класть нельзя, ибо оно индивидуально для каждого процесса из-за systemd PrivateTmp. hash - потому что имя карты может быть с путём
 @unlink($sockName);
 //exec("rm -f $sockName");	// на всякий случай
 $masterSock = socket_create(AF_UNIX, SOCK_STREAM, 0);
@@ -229,7 +232,7 @@ do {
 		// то по-прежнему нет способа узнать, когда они кончились. Т.е., да, за один раз
 		// считывается всё, что было в сокете. Но как узнать, было всё, что должно быть, или нет?
 		// Поэтому делаем обязательным наличие \n в конце как знака конца данных.
-		// ИИ предлагает читать сокет как файл. Но я не понимаю, кто в этои случае пошлёт конец файла.
+		// ИИ предлагает читать сокет как файл. Но я не понимаю, кто в этои случае пошлёт конец файла. Он соврал просто...
 		//$buf = socket_read($socket, $bufSize, PHP_NORMAL_READ); 	// читаем построчно
 		$buf = socket_read($socket, $bufSize, PHP_BINARY_READ);
 		//echo "Прочитано из сокета ".mb_strlen($buf,'8bit')." байт\n";
@@ -249,8 +252,9 @@ do {
 		};
 		// Концом данных считается \n, \r или фрагмент данных, приводимых к пустой строке.
 		// Последнее потому, что текстов у нас не ожидается.
+		//echo "\ninMessages: "; var_dump($inMessages); echo "\n";
 		if(trim($buf)) {
-			$inMessages[$n] .= $buf;
+			@$inMessages[$n] .= $buf;	// @ здесь потому, что .= Дебильный PHP 8 говорит PHP Warning: Undefined array key 0, если этого элемента массива ещё нет. Ну да, б..., его может быть и нет. Я что, б..., должен заранее проверять, б....????
 			$enought = substr($buf,-1);
 			//echo "Не достаточно?: |$enought|\n";
 			if(($enought!="\n") and ($enought!="\r")) continue;	// к следующему сокету
@@ -387,8 +391,8 @@ $i = array_search($sockets[$n],$socksError);	//
 if($i !== FALSE) unset($socksError[$i]);
 @socket_close($sockets[$n]); 	// он может быть уже закрыт
 unset($sockets[$n]);
-unset($outMessages[$n]);
-unset($inMessages[$n]);
+if(isset($outMessages[$n]))unset($outMessages[$n]);	// PHP 8 делали дебилы
+if(isset($inMessages[$n])) unset($inMessages[$n]);	// PHP 8 делали дебилы
 }; // end function closeSock
 
 

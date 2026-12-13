@@ -47,7 +47,7 @@ function clearMap($mapName,$fresh=FALSE) {
 /* Для указанной карты при наличии списка мусорных файлов ($trash)
 каждый файл проверяется по этому списку и удаляется, если есть в.
 */
-global $mapSourcesDir, $tileCacheDir, $globalTrash;
+global $mapSourcesDir, $tileCacheDir, $globalTrash, $tileCacheServerPath;
 require('mapsourcesVariablesList.php');	// потому что в файле источника они могут быть не все, и для новой карты останутся старые
 @include("$mapSourcesDir/$mapName.php"); 	// а может, такой карты нет?
 if($globalTrash) { 	// имеется глобальный список ненужных тайлов
@@ -56,7 +56,7 @@ if($globalTrash) { 	// имеется глобальный список нену
 };
 //echo "trash:<pre>"; print_r($trash); echo "</pre>\n";
 //echo "$tileCacheDir/$mapName\n";
-clearMapLayer("$tileCacheDir/$mapName",$trash,$fresh,$ttl,$noTileReTry,$ext,$bounds); 	// рекурсивно обойдём дерево, потому что кеш может быть версионным
+clearMapLayer("$tileCacheDir/$mapName",@$trash,@$fresh,@$ttl,@$noTileReTry,@$ext,@$bounds); 	// рекурсивно обойдём дерево, потому что кеш может быть версионным
 }; // end function clearMap
 
 function clearMapLayer($indir,$trash=array(),$fresh=FALSE,$ttl=0,$noTileReTry=0,$ext='png',$bounds=null) {

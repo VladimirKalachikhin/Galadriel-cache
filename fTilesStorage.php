@@ -43,12 +43,13 @@ This array _extract_ed to variables
 */
 global $ext,$ttl,$freshOnly,$bounds,$noTileReTry,$getURL;	// из описания карты
 global $tileCacheDir,$phpCLIexec;	// из файла конфигурации
+if(!@$ttl) $ttl = INF;	// Вроде, $ttl здесь нигде никуда не передаётся? Ибо Inf and NaN cannot be JSON encoded
 
 $addPath = '';
 if(isset($options['layer'])) {
-	if($options['layer'][0]=='/') $addPath = $options['layer'];
+	if(@$options['layer'][0]=='/') $addPath = $options['layer'];
 	else $addPath ='/'.$options['layer'];
-	if(!$options['getURLoptions']['layer']) $options['getURLoptions']['layer'] = $options['layer'];
+	if(!@$options['getURLoptions']['layer']) $options['getURLoptions']['layer'] = $options['layer'];
 };
 $fileName = "$tileCacheDir/$r$addPath/$z/$x/$y.$ext"; 	// из кэша
 //echo "[getTileFromFile] fileName=$fileName; <br>\n"; 
@@ -73,9 +74,9 @@ $fileName = "$tileCacheDir/$r$addPath/$z/$x/$y.$ext"; 	// из кэша
 Если надо - запустить получение тайла из источника в фоне.
 
 */
-$checkonly = $options['checkonly'];
+$checkonly = @$options['checkonly'];
 unset($options['checkonly']);
-$needToRetrieve = $options['needToRetrieve'];
+$needToRetrieve = @$options['needToRetrieve'];
 unset($options['needToRetrieve']);
 $showTHENloading = 0;	// ничего не показывать 
 
@@ -181,7 +182,7 @@ if(isset($options['layer'])) {
 if($trueTile){
 	list($z,$x,$y,$ext,$img) = requestedTileInfo($imgArray);
 	//echo "Check tile $z $x $y "; print_r($trueTile); echo "\n";
-	if($z==$trueTile[0] and $x==$trueTile[1] and $y==$trueTile[2]){	// в описании карты указано, какой тайл правильный
+	if($z==@$trueTile[0] and $x==@$trueTile[1] and $y==@$trueTile[2]){	// в описании карты указано, какой тайл правильный
 		$hash = hash('crc32b',$img);
 		if($hash==$trueTile[3]){	// тайл такой, какой нужно
 			return array(true,"The tile is true");	// ничего не сохраняем
@@ -196,7 +197,7 @@ if($trueTile){
 if($imgArray[0][0]===null){	// если первый тайл неправильный
 	$fileName = "$tileCacheDir/$mapName$addPath/".$imgArray[0][1];
 	clearstatcache(true,$fileName);
-	if(@filesize($fileName)){	// однако, в хранилище есть такой файл, и он не пустой
+	if((filesize($fileName))){	// однако, в хранилище есть такой файл, и он не пустой
 		return array(true,"Got null, but have any images");	// тогда не будем перезаписывать
 	};
 };
@@ -239,6 +240,7 @@ This array _extract_ed to variables
 */
 global $ext,$ttl,$freshOnly,$bounds,$noTileReTry,$getURL;	// из описания карты
 global $phpCLIexec;	// из файла конфигурации
+if(!@$ttl) $ttl = INF;
 /* $showTHENloading
 0; 	// ничего не показывать 
 1; 	// сперва показывать, потом скачивать 
@@ -253,9 +255,9 @@ global $phpCLIexec;	// из файла конфигурации
 
 */
 //
-$checkonly = $options['checkonly'];
+$checkonly = @$options['checkonly'];
 unset($options['checkonly']);	// потому что options передастся в $getURL, а там эти переменные лишние
-$needToRetrieve = $options['needToRetrieve'];
+$needToRetrieve = @$options['needToRetrieve'];
 unset($options['needToRetrieve']);
 $now = time();
 $showTHENloading = 0;	// ничего не показывать 
@@ -263,7 +265,7 @@ $result = SQLiteWrapper($r,'getTile',array('z'=>$z,'x'=>$x,'y'=>$y));
 //echo "[getTileFromSQLite] Получено от демона ".mb_strlen($result['img'],'8bit')." байт.\n";
 if($result['img'] !== false) {	// тайл есть, хотя, возможно, и null. Демон говорит, что img=false, если тайла действительно нет.
 	if($checkonly) return array('checkonly'=>mb_strlen($result['img'],'8bit'));
-	if($result['timestamp'] and (($result['timestamp']+$ttl) < $now)) { 	// файл протух.
+	if(isset($result['timestamp']) and (($result['timestamp']+$ttl) < $now)) { 	// файл протух.
 		if($freshOnly) { 	// протухшие не показывать
 			if($getURL)	{
 				if($needToRetrieve) $showTHENloading = 4; 	//только скачивать
@@ -372,10 +374,10 @@ $request: getTile, putTile, getMetainfo
 $data: getTile, putTile: array('z'=>$z,'x'=>$x,'y'=>$y)
 */
 global $phpCLIexec;
-
+//echo "[SQLiteWrapper] mapName=$mapName;\n";
 // Просто в /tmp/ сокет делать нельзя, ибо оно индивидуально для каждого процесса из-за systemd PrivateTmp
 // Если каталога нет, то он будет создан при запуске сервера, ниже.
-$sockName = __DIR__."/sockets/tileproxy_$mapName";	
+$sockName = __DIR__."/sockets/tileproxy_".hash('crc32b',$mapName);	// hash - потому что имя карты может быть с путём
 $socket = socket_create(AF_UNIX, SOCK_STREAM, 0);
 $res = @socket_connect($socket,$sockName);
 if(!$res){	// нет живого сокета
@@ -460,7 +462,7 @@ do{
 
 $result = unserialize($result);	// null оно молча приведёт в false, хотя в доке ...
 if($result===false){
-	$result = array("humanName"=>array("en"=>"Some ERROR in database \"$mapName\" It's impossible to use it!"));
+	$result = array("img"=>false,"humanName"=>array("en"=>"Some ERROR in database \"$mapName\" It's impossible to use it!"));
 };
 //error_log("[SQLiteWrapper] Request: r=$r, z=$z, x=$x, y=$y; Respoce: ".(mb_strlen($result['img'],'8bit'))." bytes of {$result['ext']}");
 //echo "[SQLiteWrapper] Требовали $mapName; Декодировали img: ".(mb_strlen($result['img'],'8bit'))." байт<br>\n"; echo "<br><pre>\n"; var_dump($result); echo "</pre>\n";
@@ -583,4 +585,42 @@ foreach($imgArray as $key=>$imgInfo){
 };
 return $imgArray;
 };	// end function requestedTileFirst
+
+
+function createJob($mapSourcesName,$z,$x,$y,$oneOnly=FALSE) {
+/* Создаёт задание для загрузчика
+для скачивания карты с именем $mapSourcesName
+начиная с тайла $z,$x,$y
+или если $oneOnly -- только этот тайл
+*/
+global $jobsDir,$jobsInWorkDir,$phpCLIexec; 	// из params.php и параметров карты
+$jobName = "$mapSourcesName.$z"; 	// имя файла задания
+$umask = umask(0); 	// сменим на 0777 и запомним текущую
+//error_log("tiles.php createJob: Update loader job $jobsInWorkDir/$jobName by $x,$y");
+if($oneOnly) { 	// нужно загрузить только один тайл
+	// нужно положить задание в каталог заданий для загрузчика, есть там такое, или нет
+	file_put_contents("$jobsInWorkDir/$jobName", "$x,$y\n",FILE_APPEND); 	// создадим/добавим файл задания для загрузчика
+	@chmod("$jobsDir/$jobName",0666); 	// чтобы запуск от другого юзера
+}
+else { 	// нужно загрузить всё
+	// нужно добавить к заданию для загрузчика, если там такое есть
+	// ибо если просто дать его планировщику, то оно исчезнет
+	if(file_exists("$jobsInWorkDir/$jobName")){
+		file_put_contents("$jobsInWorkDir/$jobName", "$x,$y\n",FILE_APPEND); 	// создадим/добавим файл задания для загрузчика
+		@chmod("$jobsDir/$jobName",0666); 	// чтобы запуск от другого юзера
+	};
+	// дадим задание планировщику
+	file_put_contents("$jobsDir/$jobName", "$x,$y\n",FILE_APPEND); 	// создадим/добавим файл задания для планировщика. Понимаем, что этот тайл не будет скачан, если задание существует и скачивается. Будут скачаны только тайлы следующего масштаба. Но выше мы положили то же самое в задание для загрузчика.
+	@chmod("$jobsDir/$jobName",0666); 	// чтобы запуск от другого юзера
+};
+umask($umask); 	// 	Вернём. Зачем? Но umask глобальна вообще для всех юзеров веб-сервера
+if(!IRun('loaderSched')){ 	// если не запущено ни одного планировщика
+	error_log("tiles.php createJob: Need scheduler for zoom $z; phpCLIexec=$phpCLIexec;");
+	//echo "tiles.php createJob: Need scheduler for zoom $z; phpCLIexec=$phpCLIexec;<br>\n";
+	//exec("$phpCLIexec loaderSched.php > /dev/null 2>&1 &",$output,$result); 	// асинхронно.
+	exec("$phpCLIexec loaderSched.php > /dev/null &",$output,$result); 	// асинхронно. Так будет виден вывод loaderSched
+	//echo "[createJob] result=$result; output:<pre>";print_r($output);echo "</pre><br>\n";
+};
+}; // end function createJob
+
 ?>

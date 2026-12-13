@@ -130,11 +130,11 @@ elseif($mapName=filter_var($_REQUEST['getMapInfo'],FILTER_SANITIZE_URL)){
 		'ttl'=>$ttl,	// например, клиент может повторно запросить карту через короткий $ttl
 		'mapTiles'=>$mapTiles
 	);
-	if($clientData) $mapInfo['clientData']=$clientData;
-	if($requestOptions) $mapInfo['requestOptions']=$requestOptions;
+	if(isset($clientData)) $mapInfo['clientData']=$clientData;
+	if(isset($requestOptions)) $mapInfo['requestOptions']=$requestOptions;
 	if(isset($minZoom)) $mapInfo['minZoom']=$minZoom;
 	if(isset($maxZoom)) $mapInfo['maxZoom']=$maxZoom;
-	if($bounds) $mapInfo['bounds']=$bounds;
+	if(isset($bounds)) $mapInfo['bounds']=$bounds;
 	if(is_string($mapTiles)) {
 		if($ext) $mapInfo['ext']=$ext;
 		if($ContentType) $mapInfo['ContentType']=$ContentType;
@@ -177,7 +177,7 @@ elseif($mapName=filter_var($_REQUEST['getMapDescription'],FILTER_SANITIZE_URL)){
 			$info['online'] = true;
 			$uri = $getURL(0,0,0,null);
 			if(is_array($uri))	list($uri,$opts) = $uri;
-			if($opts['http']['proxy']) $info['proxy'] = $opts['http']['proxy'];
+			if(isset($opts['http']['proxy'])) $info['proxy'] = $opts['http']['proxy'];
 		};
 	};
 	unset($info);	// Reference to a $value of the last array element remain even after the foreach loop. It is recommended to destroy these using unset().
@@ -275,6 +275,9 @@ ob_clean(); 	// очистим, если что попало в буфер
 header("Cache-Control: no-cache, must-revalidate"); // HTTP/1.1
 header('Content-Type: application/json;charset=utf-8;');
 
+//$result = json_encode($result,JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+//echo "Получился JSON:<pre>"; var_dump($result); echo "</pre><br>\n";
+//echo json_last_error_msg(); echo "<br>\n";	// Например, Inf and NaN cannot be JSON encoded
 //echo json_encode($result,JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 echo json_encode($result,JSON_UNESCAPED_UNICODE);	// однострочный JSON передастся быстрее
 

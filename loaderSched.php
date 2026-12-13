@@ -62,7 +62,7 @@ do {
 		
 		$path_parts = pathinfo($job);
 		$mapName = $path_parts['filename'];
-		list($mapName,$mapLayerNum) = explode('__',$mapName);	// если это слой карты
+		@list($mapName,$mapLayerNum) = explode('__',$mapName);	// если это слой карты
 		$Zoom = $path_parts['extension'];
 		//echo "mapName=$mapName; Zoom=$Zoom;\n";
 		
