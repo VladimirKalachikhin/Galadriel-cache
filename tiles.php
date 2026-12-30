@@ -5,8 +5,9 @@
 //session_start();	
 ob_start(); 	// попробуем перехватить любой вывод скрипта
 /*
-Version 3.2.9
+Version 3.3.0
 История History:
+3.3.0	- net grants for cacheControl
 3.2.0	- just map describe var
 3.1.5	- cloudflare must die
 3.1.0	- store to database in the MBTiles format
@@ -40,7 +41,8 @@ chdir(__DIR__); // задаем директорию выполнение скр
 
 require('params.php'); 	// пути и параметры (без указания пути оно сперва ищет в include_path, а он не обязан начинаться с .)
 require 'mapsourcesVariablesList.php';	// умолчальные переменные и функции описания карты, полный комплект
-require 'fCommon.php';	// функции, используемые более чем в одном крипте
+require 'fCommon.php';
+require('fGeodesy.php');
 require('fIRun.php'); 	// 
 require 'fTilesStorage.php';	// стандартные функции получения тайла из локального источника
 
@@ -74,7 +76,7 @@ $z = intval($z);
 //echo "z=$z; x=$x; y=$y; requestExt=$requestExt; r=$r;<br>\n";
 //echo "requestOptions:<pre>"; print_r($requestOptions); echo "</pre><br>\n";
 
-// Если описания нет - можно попробовать просто получить тайл как файл
+// Если описания нет - можно попробовать просто получить тайл как файл. А надо?
 if(!(@include "$mapSourcesDir/$r.php")){
 	//echo "X-Debug: Map description file not found<br>\n";
 	header("X-Debug: Map description file not found");

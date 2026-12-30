@@ -16,11 +16,11 @@ $trash = array( 	// crc32 хеши тайлов, которые не надо с
 // Для контроля источника: номер правильного тайла и его CRC32b хеш
 $trueTile=array(15,19095,9521,'4b7b92ad');	// to source check; tile number and CRC32b hash
 
-$getURLoptions['r'] = pathinfo(__FILE__, PATHINFO_FILENAME);	// 'navionics'. $getURLoptions будет передан в $getURL
+$getURLoptions['r'] = pathinfo(__FILE__, PATHINFO_FILENAME);	// $getURLoptions будет передан в $getURL
 
 $clientData = array();
-$clientData['javascriptOpen'] = "()=>{attributionControl.addAttribution('<img src=\"img/OpenSeaMapDepthScale.png\">')};"; 	// the javascript string, eval'ed before create map. На самом деле, здесь функция не обязательна, если достаточно когда, выпоняющегося во время eval.
-$clientData['javascriptClose'] = "()=>{attributionControl.removeAttribution('<img src=\"img/OpenSeaMapDepthScale.png\">')};"; 	// the javascript string, eval'ed after close map. А здесь функция обязательна.
+$clientData['javascriptOpen'] = "()=>{attributionControl.addAttribution('<img src=\"img/OpenSeaMapDepthScale.png\" style=\"float:right;\">')};"; 	// the javascript string, eval'ed before create map. На самом деле, здесь функция не обязательна, если достаточно когда, выпоняющегося во время eval.
+$clientData['javascriptClose'] = "()=>{attributionControl.removeAttribution('<img src=\"img/OpenSeaMapDepthScale.png\" style=\"float:right;\">')};"; 	// the javascript string, eval'ed after close map. А здесь функция обязательна.
 
 $getURL = function ($z,$x,$y,$getURLoptions=array()) {
 /* 

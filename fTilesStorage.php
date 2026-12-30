@@ -29,13 +29,13 @@ function requestedTileFirst($z,$x,$y,$ext,$imgArray)
 // Файловое хранилище
 // File storage
 
-function getTileFromFile($r,$z,$x,$y,$options=array()){
+function getTileFromFile($r,$z,$x,$y,$options=array(),$getFromSourceProc='tilefromsource.php'){
 /*
 Options:
 $options['checkonly']		checks is the tile exist. No tile return.
 $options['needToRetrieve']	checks whether the tile needs to be  retrieve from source. May or may not return a tile.
 $options['layer'] = (string)$layer	get tile from path $r/$layer/
-
+$options['getFromSourceProc'] run `getFromSourceProc` instead tilefromsource.php
 Return:
 {'img':$img, '':...}
 $img = null - no tile present
@@ -50,6 +50,10 @@ if(isset($options['layer'])) {
 	if(@$options['layer'][0]=='/') $addPath = $options['layer'];
 	else $addPath ='/'.$options['layer'];
 	if(!@$options['getURLoptions']['layer']) $options['getURLoptions']['layer'] = $options['layer'];
+};
+if(isset($options['getFromSourceProc'])) {
+	$getFromSourceProc = $options['getFromSourceProc'];	// 
+	unset($options['getFromSourceProc']);	// в дальнейшем этот параметр не нужен, он применяется здесь
 };
 $fileName = "$tileCacheDir/$r$addPath/$z/$x/$y.$ext"; 	// из кэша
 //echo "[getTileFromFile] fileName=$fileName; <br>\n"; 
@@ -82,7 +86,7 @@ $showTHENloading = 0;	// ничего не показывать
 
 // Узнаем время последнего изменения тайла, а заодно - вообще наличие тайла
 $now = time();
-clearstatcache();
+clearstatcache(true,$fileName);
 $imgFileTime = @filemtime($fileName); 	// файла может не быть
 //echo "tiles.php: $fileName tile exist:$imgFileTime, and expired to ".(time()-(filemtime($fileName)+$ttl))."sec. и имеет дату модификации ".date('d.m.Y H:i',$imgFileTime)."<br>\n";
 if($imgFileTime) { 	// файл есть
@@ -123,9 +127,18 @@ if($showTHENloading === 0) return array('img'=>$img);	//ничего не пок
 //echo "[getTileFromFile] showTHENloading=$showTHENloading;\n";
 
 if(!$needToRetrieve and $showTHENloading == 2){	//сперва скачивать, т.е., нужно получить тайл от источника синхронно
-	$execStr = "$phpCLIexec tilefromsource.php  -z$z -x$x -y$y -r$r  --options='".(json_encode($options,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))."'";	// строку json - в кавычках обязательно!
+	$execStr = "$phpCLIexec $getFromSourceProc -z$z -x$x -y$y -r$r --options='".(json_encode($options,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))."'";	// строку json - в кавычках обязательно!
 	//echo "[getTileFromFile] execStr=$execStr;<br>\n";
-	if(IRun($execStr)) sleep(1); 	// Предотвращает множественную загрузку одного тайла одновременно, если у proxy больше одного клиента. Просто подождём, пока другой экземпляр не загрузит этот тайл.
+	//error_log("[getTileFromFile] IRun($execStr)=".IRun($execStr).";");
+	// Предотвращает множественную загрузку одного тайла одновременно, если у proxy больше одного клиента.
+	// Просто подождём, пока другой экземпляр не загрузит этот тайл.
+	// Авотхрен. У нас --options - в '' (json должен быть в кавычках). А в ps ax (в IRun() так) - оно будет уже без кавычек.
+	// Поэтому будем проверять без --options в надежде, что одновременно с разными --options - маловероятно.
+	if(IRun($execStr)) {	
+		do{	// раз сперва скачивать - будем ждать, пока кто-то скачает
+			sleep(1);
+		}while(IRun($execStr));
+	} 
 	else exec($execStr,$output,$result); 	// exec будет ждать завершения. Неважно, какой там $output,$result - нас дальше интересует, что в результате произошло
 	//echo "[getTileFromFile] result=$result; output:<pre>";print_r($output);echo "</pre><br>\n";
 };
@@ -197,7 +210,7 @@ if($trueTile){
 if($imgArray[0][0]===null){	// если первый тайл неправильный
 	$fileName = "$tileCacheDir/$mapName$addPath/".$imgArray[0][1];
 	clearstatcache(true,$fileName);
-	if((filesize($fileName))){	// однако, в хранилище есть такой файл, и он не пустой
+	if((@filesize($fileName))){	// однако, в хранилище есть такой файл, и он не пустой. PHP 8 must die. И вообще, идиоты -разработчики PHP шлют Warning, потому что считают всех такими же идиотами, но себя - в праве решать за всех, что правильно, а что - нет.
 		return array(true,"Got null, but have any images");	// тогда не будем перезаписывать
 	};
 };
@@ -226,7 +239,7 @@ return array(true,'');
 // Хранилище SQLite: mbtiles, oruxmaps(?)
 // SQLite storage:  mbtiles, oruxmaps
 
-function getTileFromSQLite($r,$z,$x,$y,$options=array()){
+function getTileFromSQLite($r,$z,$x,$y,$options=array(),$getFromSourceProc='tilefromsource.php'){
 /* Получает тайл из файла $r.mbtiles, от демона, который этот файл пасёт.
 Предполагается, что мы имеем дело только с хранилищем формата mbtiles, и никаких слоёв нет.
 
@@ -259,6 +272,7 @@ $checkonly = @$options['checkonly'];
 unset($options['checkonly']);	// потому что options передастся в $getURL, а там эти переменные лишние
 $needToRetrieve = @$options['needToRetrieve'];
 unset($options['needToRetrieve']);
+if(isset($options['getFromSourceProc'])) $getFromSourceProc = $options['getFromSourceProc'];	// 
 $now = time();
 $showTHENloading = 0;	// ничего не показывать 
 $result = SQLiteWrapper($r,'getTile',array('z'=>$z,'x'=>$x,'y'=>$y));
@@ -300,7 +314,7 @@ case 0:	//ничего не показывать
 	return array('img'=>null,'needToRetrieve'=>false);	// например, есть needToRetrieve, но тайла нет, и скачивать нечем
 	break;
 case 2:	//сперва скачивать, потом показывать
-	$execStr = "$phpCLIexec tilefromsource.php  -z$z -x$x -y$y -r$r  --options='".(json_encode($options,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))."'";	// строку json - в кавычках обязательно!
+	$execStr = "$phpCLIexec $getFromSourceProc  -z$z -x$x -y$y -r$r  --options='".(json_encode($options,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))."'";	// строку json - в кавычках обязательно!
 	//echo "[getTileFromFile] execStr=$execStr;<br>\n";
 	if(IRun($execStr)) sleep(1); 	// Предотвращает множественную загрузку одного тайла одновременно, если у proxy больше одного клиента. Просто подождём, пока другой экземпляр не загрузит этот тайл.
 	else exec($execStr,$output,$result); 	// exec будет ждать завершения. Неважно, какой там $output,$result - нас дальше интересует, что в результате произошло

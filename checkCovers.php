@@ -112,6 +112,7 @@ echo "loaderJobName=$loaderJobName; maxZoom=$maxZoom; targetDir=$targetDir; toZI
 //echo "clioptions:"; print_r($clioptions); echo "\n";
 
 require('fCommon.php');
+require('fGeodesy.php');
 require('params.php'); 	// пути и параметры
 
 $checkCoversDataDirName = 'checkCoversData';

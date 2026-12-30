@@ -172,6 +172,7 @@ if(isset($clioptions['tryTimeout'])) $tryTimeout = intval($clioptions['tryTimeou
 require 'fTilesStorage.php';	// стандартные функции получения/записи тайла из локального хранилища
 require 'mapsourcesVariablesList.php';	// умолчальные переменные и функции описания карты, полный комплект
 require 'fCommon.php';	// функции, используемые более чем в одном крипте
+require('fGeodesy.php');
 
 //	Каталог описаний источников карт, в файловой системе
 $mapSourcesDir = 'mapsources'; 	// map sources directory, in filesystem.

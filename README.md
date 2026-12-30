@@ -7,7 +7,7 @@ Tiles locally stored on OSM z/x/y file structure, so you may use SD with raster 
 This code is written without using AI, "best practices", OOP, and an IDE.
 
 
-## v. 3.1
+## v. 3.3
 
 Contains:
 * [Features](#features)
@@ -24,6 +24,7 @@ Contains:
 * * [Cache control (API)](#cache-control)
 * * * [Get maps list](#get-maps-list)
 * * * [Get map info](#get-map-info)
+* * * [Create a map description file](#create-a-map-description-file)
 * * * [Create loader job](#create-loader-job)
 * * * [Get loader status](#get-loader-status)
 * * [Loader](#loader)
@@ -163,7 +164,8 @@ It doesn't matter to the GaladrielCache whether vector or raster tiles are in th
 
 ### Cache control
 The `cacheControl.php` web service implements an interface (API) for check cache status and loader control.  
-The service returns JSON, inclide _null_ on error.
+The service returns JSON, inclide _null_ on error.  
+A simple access control system is used, based on “white” and “black” lists of addresses and/or networks. See *params.php* for details.
 
 Usage:
 #### Get maps list
@@ -195,7 +197,14 @@ This returns:
 ```
 and other from `mapsources/map_source_file_name.php`
 
+#### Create a map description file
+To use this, you must have a network grants.  
+`http://you_address/cacheControl.php?createMap=map_source_file_name&variables={"variable_name":value}`  
+
+This create a map description file. Returns same as getMapInfo json.
+
 #### Create loader job
+To use this, you must have a network grants.  
 `http://you_address/cacheControl.php?loaderJob=map_source_file_name.zoom&xys=csv_of_XY`  
 
 This create & run tile loading job. Returns:  

@@ -8,6 +8,7 @@ ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_STRICT & ~E_DEPRECATED);
 chdir(__DIR__); // задаем директорию выполнение скрипта
 
 require('fCommon.php'); 	// 
+require('fGeodesy.php');
 require 'fTilesStorage.php';	// стандартные функции получения тайла из локального источника
 require('fIRun.php'); 	// 
 

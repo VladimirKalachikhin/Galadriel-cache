@@ -39,6 +39,7 @@ chdir(__DIR__); // задаем директорию выполнение скр
 $infinitely = false;	// бесконечное количество попыток ПОЛУЧЕНИЯ тайла, а не его сохранения
 if(@$argv[1]=='--infinitely') $infinitely = true;
 require('fCommon.php');	// не используется здесь, но в fTilesStorage.php могут применятся любые функции
+require('fGeodesy.php');
 require 'fTilesStorage.php';	// стандартные функции получения тайла из локального источника
 require('fIRun.php'); 	// 
 

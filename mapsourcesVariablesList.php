@@ -4,6 +4,10 @@
 // All of this variables is global!
 // They are also transmitted to the client application at the request  cacheControl.php?getMapInfo=map_source_file_name
 
+// Указание, что эта карта не предназначена для конечного пользователя. 
+// Indication that this card is not intended for the end user.
+$notForHumanUse = false;
+
 // Человеко-читаемые наименования карт, массив вида 'ru'=>'','en'=>''
 // Human readable maps names
 $humanName = array('en'=>'');	
@@ -125,7 +129,7 @@ $clientData = array();
 //							Attention! Horizontals will only be drawn on a "hillshade" type layer with the word ContourLines in the id! There should be only one such layer.
 // $clientData['DEMthresholds']	https://github.com/onthegomap/maplibre-contour
 
-// Массив для передачи произвольных параметров команде $mapTiles url.
+// Массив для передачи произвольных параметров команде $mapTiles.
 // Массив кодируется как json, и должен клиентской программой присоединятся к url
 // заменой шаблона {options} в url.
 //
@@ -202,6 +206,7 @@ $mapTiles = "$tileCacheServerPath/tiles.php?z={z}&x={x}&y={y}&r={map}&options={o
 // It's gets url of tile in internet.
 // Must be return url string and stream_context options array or false.
 //$getURL = function ($z,$x,$y,$options=array()){return array($url,$opts)}; 	
+$getURL = '';
 
 
 // Функция (имя функции) получение тайла из хранилища. Вызывается для каждого тайла.
@@ -228,6 +233,9 @@ $mapTiles = "$tileCacheServerPath/tiles.php?z={z}&x={x}&y={y}&r={map}&options={o
 // Если карта многослойная, функция должна понимать параметр $options['layer'], содержащий
 // номер слоя, из которого запрашивается тайл.
 //
+// $options['getFromSourceProc'] = 'tilefromsource.php' Процедура получения тайла из внешнего источника (из Интернет),
+// вместо штатной tilefromsource.php Процедура должна соответствовать tilefromsource.php по интерфейсу.
+//
 // It's gets tile from storage function. Call to each tile. Anonymous function or real function name.
 // Must return a array('img'=>$img,'needToRetrieve'=>true,...), possibly empty.
 // This array turns into variables by "extract". So, you can change any variables from here.
@@ -250,6 +258,10 @@ $mapTiles = "$tileCacheServerPath/tiles.php?z={z}&x={x}&y={y}&r={map}&options={o
 //
 // If the map is multi-layered, the function must understand the $options['layer'] parameter,
 // which contains the layer number from which the tile is requested.
+//
+// $options['getFromSourceProc'] = 'tilefromsource.php' The procedure for obtaining a tile from
+// an external source (from the Internet) instead of the standard tilefromsource.php.
+// The procedure must match tilefromsource.php in terms of interface.
 //
 //$getTile = function ($r,$z,$x,$y,$options=array()){$img=null;return array('img'=>$img);}; 
 $getTile = 'getTileFromFile'; 	

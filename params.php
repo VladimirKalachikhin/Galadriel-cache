@@ -22,7 +22,7 @@ $getTimeout = 60; 	// timeout tile source response, sec
 $noInternetTimeout = 20; 	// no try the source this time if no internet connection found, sec
 
 // Глобальный прокси -- для всех источников
-//$globalProxy = 'tcp://127.0.0.1:8118'; 	// Global Proxy. May be tor via Polipo, for example. If not defined - not used.
+//$globalProxy = 'tcp://127.0.0.1:8118'; 	// Global Proxy. May be the tor, for example. If not defined - not used.
 
 // Глобальный список мусорных тайлов. Тайлы с такой суммой crc32 заменяются пустыми, но будет предпринята попытка их получить снова через $noTileReTry
 
@@ -48,6 +48,18 @@ $loaderMaxZoom = 16; 	// loader download tiles to this zoom only, not to map or 
 $aheadLoadStartZoom = 14; // start of the ahead loading from this zoom 
 
 // Ситемные параметры System
+// Список адресов, обращение с которых позволяет иметь полные (белый список, white list)
+// или ограниченные (чёрный список, black list) возможности.
+// Отсутствие этой переменной означает полные возможности у всех.
+// Используется только в cacheControl.php.
+// В принципе, оно должно заимствоваться из конфигурации gpsdPROXY, но непонятно, как. Возможно, надо, наконец,
+// сделать единый центр параметров и конфигурации.
+$grantsAddrList = array(
+'whitelist',
+array(
+	'127.0.0.1','192.168.10.2-192.168.10.100','192.168.10.102'
+)
+);
 // Вызов php из командной строки
 // Определить команду php можно так:
 //	$phpCLIexec = trim(explode(' ',trim(shell_exec("ps -p ".(getmypid())." -o command=")))[0]);	// из PID системной командой получаем командную строку и берём первый отделённый пробелом элемент. Считаем, что он - команда запуска php. Должно работать и в busybox.
