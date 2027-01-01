@@ -5,7 +5,7 @@
 //session_start();	
 ob_start(); 	// попробуем перехватить любой вывод скрипта
 /*
-Version 3.3.0
+Version 3.3.1
 История History:
 3.3.0	- net grants for cacheControl
 3.2.0	- just map describe var

@@ -44,7 +44,7 @@ cacheControl.php?loaderStatus[&stopLoader]|[&restartLoader][&infinitely]]
 return: JSON
 ';
 
-ob_start(); 	// попробуем перехватить любой вывод скрипта
+//ob_start(); 	// попробуем перехватить любой вывод скрипта
 ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_STRICT & ~E_DEPRECATED);
 chdir(__DIR__); // задаем директорию выполнение скрипта
 
@@ -308,8 +308,8 @@ elseif(array_key_exists('collectMBTiles',$_REQUEST)){
 else {
 	$result = array("usage"=>$usage);
 };
-//echo "result:<pre>"; print_r($result);echo"</pre>\n";
-//exit;
+echo "result:<pre>"; print_r($result);echo"</pre>\n";
+exit;
 
 ob_clean(); 	// очистим, если что попало в буфер
 header("Cache-Control: no-cache, must-revalidate"); // HTTP/1.1

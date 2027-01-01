@@ -283,7 +283,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 	if(!isset($opts['http']['follow_location'])) { 
 		$opts['http']['follow_location'] = 1;	// Follow Location header redirects.
 	};
-	echo "\nGet tile from: $uri\n";
+	//echo "\nGet tile from: $uri\n";
 	//echo "with opts :"; print_r($opts); echo "\n";
 	$context = stream_context_create($opts); 	// таким образом, $opts всегда есть
 
@@ -353,7 +353,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 		$in_length = intval($in_length);
 		//echo "Получено ".(mb_strlen($newimg,'8bit'))." байт, должно быть $in_length; ".substr(end(getResponceFiled($http_response_header,'Content-Length')),15)."\n";
 		if($in_length and (mb_strlen($newimg,'8bit')!=$in_length)){	// Было получено не столько (меньше, чем) должно было быть. Это делает cloudflare. При отсутствии Content-Length будет 0.
-			echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
+			//echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
 			error_log("tilefromsource.php - retrieve $tries's try: Reciewed ".(mb_strlen($newimg,'8bit'))." bytes, but must be $in_length bytes.");
 			$newimg = FALSE; 	// тайл получить не удалось
 			continue;	// попытаемся получить снова?
@@ -365,7 +365,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 	if($in_mime_type) { 	// mime_type присланного сообщили
 		if(isset($ContentType)) { 	// mime_type того, что должно быть, указан в конфиге источника
 			if($in_mime_type != $ContentType) { 	// mime_type присланного не совпадает с требуемым
-				echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
+				//echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
 				error_log("tilefromsource.php - retrieve $tries's try: Reciewed $in_mime_type, but expected $ContentType.");
 				exit(13);	// прекращаем получение тайла
 			};
@@ -373,7 +373,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 		}
 		else { 	// требуемый mime_type в конфиге не указан
 			if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-8)!='protobuf')) { 	// тайл - не картинка и не векторный тайл. Оно может быть application/protobuf или application/x-protobuf
-				echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
+				//echo "tilefromsource.php - http_response_header:"; print_r($http_response_header); echo "\n";
 				if (substr($in_mime_type,0,4)=='text') { 	// текст. Файла нет или не дадут. Но OpenTopo потом даёт
 					error_log("tilefromsource.php - retrieve $tries's try: server return '{$http_response_header[0]}' and text instead tile: '$newimg'");
 					//error_log("tilefromsource.php - $uri: http_response_header:".implode("\n",$http_response_header));
@@ -389,7 +389,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 	else { 	// mime_type присланного не сообщили
 		$file_info = finfo_open(FILEINFO_MIME_TYPE); 	// подготовимся к определению mime-type
 		$in_mime_type = finfo_buffer($file_info,$newimg); 	// определим mime_type присланного
-		echo "Определили in_mime_type=$in_mime_type;\n";
+		//echo "Определили in_mime_type=$in_mime_type;\n";
 		//if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-8)!='protobuf') and (substr($in_mime_type,-12)!='octet-stream')) { 	// тайл - не картинка и не векторный тайл.
 		if((substr($in_mime_type,0,5)!='image') and (substr($in_mime_type,-12)!='octet-stream')) { 	// тайл - не картинка и не векторный тайл. protobuf не определяется отдельно finfo_open(FILEINFO_MIME_TYPE), ибо не имеет сигнатуры.
 			echo "http_response_header:"; print_r($http_response_header); echo "\n";
@@ -407,7 +407,7 @@ for($tries=1;$tries<=$maxTry;sleep($tryTimeout),$tries++) {
 };	// конец попыток скачать файл
 //echo "Было $tries попыток из $maxTry\n";
 if(!$newimg and ($tries==($maxTry+1))){
-	error_log("tilefromsource.php - retrieve max tries, but nothing was received.");
+	error_log("tilefromsource.php - retrieve max tries, but nothing was received for $uri.");
 	exit(2);
 };
 

@@ -15,7 +15,7 @@ return str_replace("\0",' ',shell_exec('cat /proc/'.posix_getpid().'/cmdline'));
 };
 
 
-function IRun($searchStr=''){
+function IRun($searchStr='',$fullString=false){
 /* Return true if the process with same command line is run.
 Must be work in busybox.
 
@@ -58,7 +58,7 @@ $found = false;
 foreach($psList as $str) {
 	$pos = strpos($str,$searchStr);
 	if($pos === false) continue;
-	if($pos+strlen($searchStr) < strlen($str)) continue;	// т.е., ownCmdline является подстрокой
+	if($fullString and ($pos+strlen($searchStr) < strlen($str))) continue;	// т.е., ownCmdline является подстрокой
 	if(strpos($str,(string)$ownPid)!==false) continue;
 	if(strpos($str,' sh')!==false) continue;
 	if(strpos($str,' bash')!==false) continue;
